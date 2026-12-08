@@ -5,7 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 17+ (targetSdk 37) blocks private-network addresses such as 10.0.2.2 / 192.168.x.x without it. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Used by the Surprise screen to find places near the user. -->
+    <!-- Surprise Me (places nearby) and check-in at a trip stop (within 150 m). Asked only when used,
+         with an explanation first. Review photos use the system photo picker: no storage or camera permission. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
@@ -64,6 +65,15 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".ui.surprise.SurpriseActivity" />
+
+        <!-- F1: reviews and the rank-up celebration; F2: privacy policy -->
+        <activity android:name=".ui.review.ReviewsActivity" />
+
+        <activity
+            android:name=".ui.review.RankUpActivity"
+            android:theme="@style/Theme.Wanderly.Auth" />
+
+        <activity android:name=".ui.profile.PrivacyActivity" />
 
     </application>
 

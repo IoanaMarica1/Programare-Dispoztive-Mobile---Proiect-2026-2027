@@ -5,6 +5,8 @@ import com.wanderly.backend.dto.history.CountryHistoryResponse;
 import com.wanderly.backend.dto.visit.VisitRequest;
 import com.wanderly.backend.dto.visit.VisitResponse;
 import com.wanderly.backend.dto.visit.VisitResultResponse;
+import com.wanderly.backend.model.Rank;
+import com.wanderly.backend.model.RankingReason;
 import com.wanderly.backend.model.User;
 import com.wanderly.backend.model.Visit;
 import com.wanderly.backend.repository.VisitRepository;
@@ -42,13 +44,16 @@ public class VisitService {
     private final UserService userService;
     private final GeocodingClient geocoder;
     private final TransactionOperations transaction;
+    private final RankingService rankingService;
 
     public VisitService(VisitRepository visitRepository, UserService userService,
-                        GeocodingClient geocoder, TransactionOperations transaction) {
+                        GeocodingClient geocoder, TransactionOperations transaction,
+                        RankingService rankingService) {
         this.visitRepository = visitRepository;
         this.userService = userService;
         this.geocoder = geocoder;
         this.transaction = transaction;
+        this.rankingService = rankingService;
     }
 
     /**
@@ -64,13 +69,13 @@ public class VisitService {
         User user = userService.getByEmail(email);
         Optional<Visit> existing = findVisit(user, objectiveName, city, country);
         if (existing.isPresent()) {
-            return new VisitResultResponse(toResponse(existing.get()), false, 0, user.getPoints());
+            return alreadyVisited(existing.get(), user);
         }
 
         Coordinates objective = locate(objectiveName, city, country);
         requireNear(objectiveName, objective, request.latitude(), request.longitude());
 
-        return saveFirstVisit(email, objectiveName, city, country, objective, FIRST_VISIT_POINTS);
+        return saveFirstVisit(email, objectiveName, city, country, objective, FIRST_VISIT_POINTS, RankingReason.CHECK_IN);
     }
 
     /**
@@ -80,15 +85,31 @@ public class VisitService {
      */
     public VisitResultResponse recordSurpriseVisit(String email, String objectiveName, String city, String country,
                                                    Coordinates objective) {
+        return recordVerifiedVisit(email, objectiveName, city, country, objective,
+                FIRST_VISIT_POINTS + SURPRISE_BONUS_POINTS, RankingReason.SURPRISE_CHECK_IN);
+    }
+
+    /**
+     * Checks the traveler in at a stop of their trip. The stop's position came from OpenStreetMap when the
+     * plan was made, so it needs no new lookup; the caller has already checked the 150 m rule.
+     */
+    public VisitResultResponse recordTripStopVisit(String email, String objectiveName, String city, String country,
+                                                   Coordinates objective) {
+        return recordVerifiedVisit(email, objectiveName, city, country, objective,
+                FIRST_VISIT_POINTS, RankingReason.CHECK_IN);
+    }
+
+    private VisitResultResponse recordVerifiedVisit(String email, String objectiveName, String city, String country,
+                                                    Coordinates objective, int points, RankingReason reason) {
         User user = userService.getByEmail(email);
         // The same place may have been checked in by hand under another spelling ("Biserica Neagră" and
         // "Black Church"): the same spot counts as the same visit, so the points are not paid twice.
         Optional<Visit> existing = findVisit(user, objectiveName, city, country)
                 .or(() -> findVisitAt(user, objective));
         if (existing.isPresent()) {
-            return new VisitResultResponse(toResponse(existing.get()), false, 0, user.getPoints());
+            return alreadyVisited(existing.get(), user);
         }
-        return saveFirstVisit(email, objectiveName, city, country, objective, FIRST_VISIT_POINTS + SURPRISE_BONUS_POINTS);
+        return saveFirstVisit(email, objectiveName, city, country, objective, points, reason);
     }
 
     /**
@@ -104,14 +125,14 @@ public class VisitService {
     }
 
     private VisitResultResponse saveFirstVisit(String email, String objectiveName, String city, String country,
-                                               Coordinates objective, int points) {
+                                               Coordinates objective, int points, RankingReason reason) {
         return transaction.execute(status -> {
             // Locks the traveler's row: concurrent check-ins queue here, so none of them loses points,
             // and the second of two identical ones sees the first and awards nothing.
             User locked = userService.getByEmailForUpdate(email);
             Optional<Visit> again = findVisit(locked, objectiveName, city, country);
             if (again.isPresent()) {
-                return new VisitResultResponse(toResponse(again.get()), false, 0, locked.getPoints());
+                return alreadyVisited(again.get(), locked);
             }
 
             // Reuse the spelling already saved for this country, so history groups it as one.
@@ -129,9 +150,15 @@ public class VisitService {
                     .visitedAt(Instant.now())
                     .build());
 
-            locked.setPoints(locked.getPoints() + points);
-            return new VisitResultResponse(toResponse(visit), true, points, locked.getPoints());
+            RankingService.Award award = rankingService.award(locked, reason, points, "visit:" + visit.getPublicId());
+            return new VisitResultResponse(toResponse(visit), true, award.pointsAwarded(), award.totalPoints(),
+                    award.rank().name(), award.rankedUp());
         });
+    }
+
+    private VisitResultResponse alreadyVisited(Visit visit, User user) {
+        return new VisitResultResponse(toResponse(visit), false, 0, user.getPoints(),
+                Rank.forPoints(user.getPoints()).name(), false);
     }
 
     @Transactional(readOnly = true)

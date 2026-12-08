@@ -51,4 +51,7 @@
         <item>@color/member_7</item>
         <item>@color/member_8</item>
     </array>
+    <!-- F1: review stars (≥3:1 against white cards) and the rank-up screen -->
+    <color name="rating_star">#A86B00</color>
+    <color name="rank_up_background">@color/teal_900</color>
 </resources>

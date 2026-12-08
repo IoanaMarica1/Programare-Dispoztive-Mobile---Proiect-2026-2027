@@ -356,4 +356,78 @@
     </plurals>
     <string name="surprise_check_in_repeat">You have been to %1$s before, so no new points this time.</string>
     <string name="surprise_check_in_done_title">Checked in at %1$s</string>
+    <!-- F1: check-in at a trip stop -->
+    <string name="check_in_action">Check in</string>
+    <string name="check_in_locating">Finding your location…</string>
+    <string name="check_in_failed">Could not check you in. Try again.</string>
+    <string name="check_in_location_off">Location is off. Turn it on in the quick settings and try again.</string>
+    <string name="check_in_location_unavailable">Could not get your position. Step outside or wait a moment, then try again.</string>
+    <string name="check_in_permission_title">Allow location to check in</string>
+    <string name="check_in_permission_body">Wanderly checks that you are within 150 m of the place before it gives you points. Your position is sent only when you tap Check in, and it is not stored; only the place you visited is saved.</string>
+    <string name="check_in_permission_allow">Continue</string>
+    <string name="check_in_permission_denied">Without location, Wanderly cannot confirm you are at the place. You can allow it in Settings › Apps › Wanderly › Permissions.</string>
+    <string name="check_in_review_prompt">How was it? A short review helps other travelers and earns you 5 points.</string>
+    <string name="check_in_review_now">Write a review</string>
+    <string name="check_in_review_later">Later</string>
+
+    <!-- F1: reviews -->
+    <string name="reviews_action">Reviews</string>
+    <string name="review_place_title">Review %1$s</string>
+    <string name="review_trip_title">Your trip to %1$s</string>
+    <string name="review_trip_subtitle">How was the trip overall? Reviewing it earns you 15 points.</string>
+    <string name="review_edit_title">Edit review: %1$s</string>
+    <string name="review_rating_description">Rating, from 1 to 5 stars</string>
+    <string name="review_rating_value">%1$d out of 5 stars</string>
+    <string name="review_rating_required">Choose at least one star.</string>
+    <string name="review_text_hint">What did you like? (optional)</string>
+    <string name="review_add_photo">Add a photo</string>
+    <string name="review_photo_chosen">Chosen photo</string>
+    <string name="review_photo_description">Photo from the review</string>
+    <string name="review_photo_failed">The review is saved, but the photo could not be uploaded.</string>
+    <string name="review_submit">Post</string>
+    <string name="review_saved">Review saved.</string>
+    <string name="review_updated">Review updated.</string>
+    <string name="review_failed">Something went wrong. Try again.</string>
+    <string name="review_deleted">Review deleted.</string>
+    <string name="review_delete_title">Delete this review?</string>
+    <string name="review_delete_body">You keep the points you earned, but writing it again earns none.</string>
+    <string name="review_report">Report</string>
+    <string name="review_report_title">Report this review</string>
+    <string name="review_report_hint">What is wrong with it? (optional)</string>
+    <string name="review_report_default">Inappropriate content</string>
+    <string name="review_reported">Thanks. We will take a look.</string>
+    <string name="review_trip_label">Trip to %1$s</string>
+    <string name="review_meta_trip">%1$s · on your trip to %2$s</string>
+    <string name="review_meta_author">%1$s · %2$s</string>
+    <string name="review_prompt_title">Your trip to %1$s has ended</string>
+    <string name="review_prompt_body">%1$s. Rate the trip and earn 15 points?</string>
+    <string name="reviews_mine_title">Your reviews</string>
+    <string name="reviews_mine_empty">No reviews yet. Check in at a stop of your trip to review it.</string>
+    <string name="reviews_place_title">Reviews: %1$s</string>
+    <string name="reviews_place_empty">No reviews of this place yet. Check in to be the first.</string>
+    <string name="reviews_load_failed">Could not load the reviews.</string>
+    <plurals name="review_points_earned">
+        <item quantity="one">+%1$d point! Your total is now %2$d.</item>
+        <item quantity="other">+%1$d points! Your total is now %2$d.</item>
+    </plurals>
+    <string name="action_delete">Delete</string>
+
+    <!-- F1: rank-up -->
+    <string name="rank_up_title">NEW RANK</string>
+    <string name="rank_up_points">%1$d points. %2$d more to become %3$s.</string>
+    <string name="rank_up_points_top">%1$d points. You reached the top rank!</string>
+    <string name="rank_up_continue">Keep exploring</string>
+    <string name="rank_up_announcement">Congratulations, you are now %1$s</string>
+
+    <!-- F2: profile extras, privacy, account deletion -->
+    <string name="profile_more_title">Reviews and privacy</string>
+    <string name="profile_my_reviews">Your reviews</string>
+    <string name="privacy_title">Privacy policy</string>
+    <string name="privacy_body">Wanderly is a university beta app. This page explains what it stores and why.\n\n<b>What we store</b>\n• Your account: email, name, city, age, an optional bio and profile photo. Your password is stored only as a hash.\n• Your travel preferences, the trips you save, and the group trips you join.\n• Places you check in at (name, city, country and the place\'s map position) and the points you earned.\n• Reviews you write, with their optional photo, and reports you send about other reviews.\n\n<b>Location</b>\nYour position is read only when you tap Check in or use Surprise Me. It is sent to our server to check you are within 150 m of the place, or to find places near you, and it is not stored.\n\n<b>Photos</b>\nPhotos are chosen with the Android photo picker; Wanderly sees only the photo you pick. They are resized and stored on our server.\n\n<b>Third parties</b>\nPlace data comes from OpenStreetMap (Nominatim, Overpass) and maps from OpenFreeMap. Trip plans are made with Google Gemini, which receives the destination, dates and your preferences, never your name or email.\n\n<b>Who sees what</b>\nYour reviews are visible to other travelers with your name. Everything else is visible only to you and to the people on your group trips.\n\n<b>Deleting your data</b>\nProfile › Delete account removes your account and all of the data above, immediately and for good.\n\n<b>Contact</b>\nQuestions: the Wanderly team, UBB Cluj-Napoca.</string>
+    <string name="delete_account_action">Delete account</string>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_body">Your profile, trips, check-ins, points and reviews will be deleted for good. This cannot be undone.</string>
+    <string name="delete_account_confirm">Delete for good</string>
+    <string name="delete_account_done">Your account was deleted.</string>
+    <string name="delete_account_failed">Could not delete your account. Try again.</string>
 </resources>

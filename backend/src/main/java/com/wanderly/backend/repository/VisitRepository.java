@@ -35,5 +35,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
     List<Visit> findByUserIdAndLatitudeBetweenAndLongitudeBetween(
             Long userId, double minLat, double maxLat, double minLon, double maxLon);
 
+    Optional<Visit> findByPublicIdAndUserId(java.util.UUID publicId, Long userId);
+
     Page<Visit> findByUserIdAndCountryIgnoreCaseOrderByVisitedAtDesc(Long userId, String country, Pageable pageable);
 }
