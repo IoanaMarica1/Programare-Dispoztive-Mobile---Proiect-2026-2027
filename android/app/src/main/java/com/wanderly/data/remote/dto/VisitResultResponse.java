@@ -6,4 +6,6 @@ public class VisitResultResponse {
     public boolean firstVisit;
     public int pointsAwarded;
     public int totalPoints;
+    public String rank;
+    public boolean rankedUp;
 }

@@ -34,6 +34,13 @@ import com.wanderly.data.remote.dto.VisitResultResponse;
 import com.wanderly.data.remote.dto.GenerateGroupTripRequest;
 import com.wanderly.data.remote.dto.RegenerateTripRequest;
 import com.wanderly.data.remote.dto.TravellerLookupResponse;
+import com.wanderly.data.remote.dto.PendingReviewResponse;
+import com.wanderly.data.remote.dto.ReportRequest;
+import com.wanderly.data.remote.dto.ReviewRequest;
+import com.wanderly.data.remote.dto.ReviewResponse;
+import com.wanderly.data.remote.dto.ReviewResultResponse;
+import com.wanderly.data.remote.dto.ReviewUpdateRequest;
+import com.wanderly.data.remote.dto.StopCheckInRequest;
 import java.util.List;
 
 public interface ApiService {
@@ -126,4 +133,45 @@ public interface ApiService {
     /** A member hides someone else's group trip from their own list. */
     @DELETE("api/trips/{tripId}/membership")
     Call<Void> leaveTrip(@Path("tripId") String tripId);
+
+    // ---- check-in at a trip stop, reviews and ranking (F1)
+
+    /** 201 on a first visit (points awarded), 200 when visited before. 422: more than 150 m away. */
+    @POST("api/trips/{tripId}/stops/{stopId}/check-in")
+    Call<VisitResultResponse> checkInStop(@Path("tripId") String tripId, @Path("stopId") String stopId,
+                                          @Body StopCheckInRequest request);
+
+    /** 409: already reviewed (edit instead); 422: the trip hasn't ended; 429: too many in a minute. */
+    @POST("api/reviews")
+    Call<ReviewResultResponse> createReview(@Body ReviewRequest request);
+
+    @PUT("api/reviews/{reviewId}")
+    Call<ReviewResponse> updateReview(@Path("reviewId") String reviewId, @Body ReviewUpdateRequest request);
+
+    @DELETE("api/reviews/{reviewId}")
+    Call<Void> deleteReview(@Path("reviewId") String reviewId);
+
+    @Multipart
+    @POST("api/reviews/{reviewId}/photo")
+    Call<ReviewResponse> uploadReviewPhoto(@Path("reviewId") String reviewId, @Part MultipartBody.Part file);
+
+    @POST("api/reviews/{reviewId}/reports")
+    Call<Void> reportReview(@Path("reviewId") String reviewId, @Body ReportRequest request);
+
+    @GET("api/reviews/mine")
+    Call<PageResponse<ReviewResponse>> myReviews(@Query("page") int page, @Query("size") int size);
+
+    @GET("api/reviews/place")
+    Call<PageResponse<ReviewResponse>> placeReviews(@Query("name") String name, @Query("city") String city,
+                                                    @Query("page") int page, @Query("size") int size);
+
+    /** Trips that ended and are not reviewed yet, newest first. */
+    @GET("api/reviews/pending")
+    Call<List<PendingReviewResponse>> pendingReviews();
+
+    // ---- privacy (F2)
+
+    /** Deletes the account and everything in it. */
+    @DELETE("api/users/me")
+    Call<Void> deleteAccount();
 }

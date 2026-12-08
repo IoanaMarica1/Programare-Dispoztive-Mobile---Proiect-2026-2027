@@ -221,7 +221,7 @@ class SurpriseServiceTest {
         when(geocoder.reverse(eq(46.7706), eq(23.5906), any())).thenReturn(Optional.of(new Address("Cluj-Napoca", "Romania")));
         VisitResultResponse expected = new VisitResultResponse(
                 new VisitResponse(null, "Bánffy Castle", "Cluj-Napoca", "Romania", 46.7706, 23.5906, Instant.now()),
-                true, 20, 50);
+                true, 20, 50, "TOURIST", false);
         when(visitService.recordSurpriseVisit(eq("ana@test.com"), eq("Bánffy Castle"), eq("Cluj-Napoca"),
                 eq("Romania"), any(Coordinates.class))).thenReturn(expected);
 

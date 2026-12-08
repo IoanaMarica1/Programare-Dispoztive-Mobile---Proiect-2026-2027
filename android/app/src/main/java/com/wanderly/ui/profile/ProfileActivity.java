@@ -23,6 +23,7 @@ import com.wanderly.data.local.TokenManager;
 import com.wanderly.data.remote.ApiClient;
 import com.wanderly.data.remote.dto.CountryHistoryResponse;
 import com.wanderly.data.remote.dto.PageResponse;
+import com.wanderly.data.remote.dto.PendingReviewResponse;
 import com.wanderly.data.remote.dto.PreferencesResponse;
 import com.wanderly.data.remote.dto.TripResponse;
 import com.wanderly.data.remote.dto.TripSummaryResponse;
@@ -35,7 +36,12 @@ import com.wanderly.ui.common.Session;
 import com.wanderly.ui.preferences.AdventureActivity;
 import com.wanderly.ui.preferences.PreferencesActivity;
 import com.wanderly.ui.preferences.PreferencesWizard;
+import com.wanderly.ui.review.ReviewFlow;
+import com.wanderly.ui.review.ReviewsActivity;
 import com.wanderly.ui.surprise.SurpriseActivity;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import java.util.HashSet;
+import java.util.Set;
 
 import java.util.List;
 
@@ -64,11 +70,16 @@ public class ProfileActivity extends AppCompatActivity {
     private int nextAdventuresPage = 0;
     private boolean loadingAdventures = false;
     private boolean openingAdventure = false;
+    // F1: each ended trip is offered for review once per app session.
+    private static final Set<String> promptedTrips = new HashSet<>();
+    private ReviewFlow reviewFlow;
+    private boolean reviewPromptOpen;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profile);
+        reviewFlow = new ReviewFlow(this);
 
         avatarPhoto = findViewById(R.id.avatarPhoto);
         avatarInitial = findViewById(R.id.avatarInitial);
@@ -106,6 +117,9 @@ public class ProfileActivity extends AppCompatActivity {
         editPreferencesLink.setOnClickListener(v -> openPreferences());
         showMoreCountriesButton.setOnClickListener(v -> loadCountries(false));
         findViewById(R.id.logoutButton).setOnClickListener(v -> logout());
+        findViewById(R.id.myReviewsRow).setOnClickListener(v -> ReviewsActivity.openMine(this));
+        findViewById(R.id.privacyRow).setOnClickListener(v -> startActivity(new Intent(this, PrivacyActivity.class)));
+        findViewById(R.id.deleteAccountButton).setOnClickListener(v -> confirmDeleteAccount());
     }
 
     // Reloads after coming back from the edit screen or the wizard.
@@ -116,6 +130,81 @@ public class ProfileActivity extends AppCompatActivity {
         loadPreferences();
         loadAdventures(true);
         loadCountries(true);
+        loadPendingReviews();
+    }
+
+    // ---- F1: review prompt after a trip ends
+
+    private void loadPendingReviews() {
+        if (reviewPromptOpen) return;
+        ApiClient.getService(this).pendingReviews().enqueue(new Callback<List<PendingReviewResponse>>() {
+            @Override
+            public void onResponse(@NonNull Call<List<PendingReviewResponse>> call,
+                                   @NonNull Response<List<PendingReviewResponse>> r) {
+                if (isDestroyed() || isFinishing() || !r.isSuccessful() || r.body() == null) return;
+                for (PendingReviewResponse trip : r.body()) {
+                    if (promptedTrips.add(trip.tripId)) {
+                        promptTripReview(trip);
+                        return;
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<List<PendingReviewResponse>> call, @NonNull Throwable t) {
+                // Only a prompt: nothing to tell the traveler.
+            }
+        });
+    }
+
+    private void promptTripReview(PendingReviewResponse trip) {
+        reviewPromptOpen = true;
+        new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Wanderly_Dialog)
+                .setTitle(getString(R.string.review_prompt_title, trip.destination))
+                .setMessage(getString(R.string.review_prompt_body, Formats.dateRange(trip.startDate, trip.endDate)))
+                .setNegativeButton(R.string.check_in_review_later, null)
+                .setPositiveButton(R.string.check_in_review_now, (d, w) ->
+                        reviewFlow.reviewTrip(trip.tripId, trip.destination, review -> loadProfile()))
+                .setOnDismissListener(d -> reviewPromptOpen = false)
+                .show();
+    }
+
+    // ---- F2: delete account
+
+    private void confirmDeleteAccount() {
+        new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Wanderly_Dialog_Error)
+                .setTitle(R.string.delete_account_title)
+                .setMessage(R.string.delete_account_body)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.delete_account_confirm, (d, w) -> deleteAccount())
+                .show();
+    }
+
+    private void deleteAccount() {
+        progressBar.setVisibility(View.VISIBLE);
+        ApiClient.getService(this).deleteAccount().enqueue(new Callback<Void>() {
+            @Override
+            public void onResponse(@NonNull Call<Void> call, @NonNull Response<Void> r) {
+                if (isDestroyed()) return;
+                progressBar.setVisibility(View.GONE);
+                if (r.isSuccessful()) {
+                    Toast.makeText(ProfileActivity.this, R.string.delete_account_done, Toast.LENGTH_LONG).show();
+                    logout();
+                } else if (r.code() == 401) {
+                    Session.expire(ProfileActivity.this);
+                } else {
+                    Toast.makeText(ProfileActivity.this,
+                            ApiClient.errorMessage(r, getString(R.string.delete_account_failed)), Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<Void> call, @NonNull Throwable t) {
+                if (isDestroyed()) return;
+                progressBar.setVisibility(View.GONE);
+                Toast.makeText(ProfileActivity.this, R.string.error_network, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void loadProfile() {

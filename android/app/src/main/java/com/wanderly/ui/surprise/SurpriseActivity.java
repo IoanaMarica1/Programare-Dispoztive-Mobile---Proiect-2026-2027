@@ -1,5 +1,6 @@
 package com.wanderly.ui.surprise;
 
+import com.wanderly.analytics.Analytics;
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -219,6 +220,8 @@ public class SurpriseActivity extends AppCompatActivity implements PlaceCardAdap
                 if (isDestroyed()) return;
                 busy = false;
                 if (r.isSuccessful() && r.body() != null && !r.body().isEmpty()) {
+                    // The story guide (Epic C) isn't in the app yet; Surprise Me is the guide for now.
+                    Analytics.log(Analytics.GUIDE_USED, "surprise");
                     showPlaces(r.body(), 0);
                 } else if (r.code() == 401) {
                     Session.expire(SurpriseActivity.this);

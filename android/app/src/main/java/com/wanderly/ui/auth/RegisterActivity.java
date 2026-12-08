@@ -1,5 +1,6 @@
 package com.wanderly.ui.auth;
 
+import com.wanderly.analytics.Analytics;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Patterns;
@@ -93,6 +94,7 @@ public class RegisterActivity extends AppCompatActivity {
                         setLoading(false);
                         if (response.isSuccessful() && response.body() != null) {
                             tokenManager.saveToken(response.body().token);
+                            Analytics.log(Analytics.SIGN_UP);
                             goToProfile();
                         } else {
                             showServerErrors(ApiClient.parseError(response));

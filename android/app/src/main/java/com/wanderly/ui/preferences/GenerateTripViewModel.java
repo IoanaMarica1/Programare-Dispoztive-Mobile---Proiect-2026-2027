@@ -1,5 +1,6 @@
 package com.wanderly.ui.preferences;
 
+import com.wanderly.analytics.Analytics;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -76,6 +77,7 @@ public class GenerateTripViewModel extends ViewModel {
             public void onResponse(@NonNull Call<TripResponse> c, @NonNull Response<TripResponse> response) {
                 loading.setValue(false);
                 if (response.isSuccessful() && response.body() != null) {
+                    Analytics.log(Analytics.ITINERARY_GENERATED, group ? "group" : "solo");
                     outcome.setValue(new Outcome(response.body(), response.code(), null, request, group));
                 } else {
                     outcome.setValue(new Outcome(null, response.code(), ApiClient.errorMessage(response,

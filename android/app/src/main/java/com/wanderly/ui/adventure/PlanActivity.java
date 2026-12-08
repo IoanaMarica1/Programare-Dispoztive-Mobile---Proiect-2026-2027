@@ -1,6 +1,8 @@
 package com.wanderly.ui.adventure;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.location.Location;
 import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.View;
@@ -10,6 +12,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
@@ -26,7 +30,15 @@ import com.wanderly.R;
 import com.wanderly.data.remote.ApiClient;
 import com.wanderly.data.remote.ApiService;
 import com.wanderly.data.remote.dto.CandidateResponse;
+import com.wanderly.data.remote.dto.StopCheckInRequest;
 import com.wanderly.data.remote.dto.StopRequest;
+import com.wanderly.data.remote.dto.VisitResultResponse;
+import com.wanderly.analytics.Analytics;
+import com.wanderly.ui.review.RankUpActivity;
+import com.wanderly.ui.review.ReviewFlow;
+import com.wanderly.ui.review.ReviewTexts;
+import com.wanderly.ui.review.ReviewsActivity;
+import com.wanderly.ui.surprise.LocationFinder;
 import com.wanderly.data.remote.dto.TripResponse;
 import com.wanderly.ui.common.Formats;
 import com.wanderly.ui.common.Session;
@@ -104,6 +116,17 @@ public class PlanActivity extends AppCompatActivity {
     private final Map<String, MaterialCardView> rowViews = new HashMap<>();
     private final List<TextView> legViews = new ArrayList<>();
     private final ExecutorService routeExecutor = Executors.newSingleThreadExecutor();
+    // F1: check-in at a stop needs the phone's position; the review form opens after it.
+    private ReviewFlow reviewFlow;
+    private Runnable afterLocationPermission;
+    private final ActivityResultLauncher<String[]> locationPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                Runnable next = afterLocationPermission;
+                afterLocationPermission = null;
+                if (next == null) return;
+                if (LocationFinder.hasAnyPermission(this)) next.run();
+                else showError(getString(R.string.check_in_permission_denied));
+            });
     private final OnBackPressedCallback back = new OnBackPressedCallback(true) {
         @Override
         public void handleOnBackPressed() {
@@ -117,6 +140,7 @@ public class PlanActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         MapLibre.getInstance(this);
         setContentView(R.layout.activity_plan);
+        reviewFlow = new ReviewFlow(this);
         mapView = findViewById(R.id.mapView);
         mapView.onCreate(savedInstanceState);
 
@@ -326,6 +350,9 @@ public class PlanActivity extends AppCompatActivity {
         card.findViewById(R.id.stopSwap).setOnClickListener(v -> swapStop(s));
         card.findViewById(R.id.stopRemove).setOnClickListener(v -> removeStop(s));
         card.findViewById(R.id.stopActions).setVisibility(trip.owner ? View.VISIBLE : View.GONE);
+        card.findViewById(R.id.stopCheckIn).setOnClickListener(v -> checkIn(s));
+        card.findViewById(R.id.stopReviews).setOnClickListener(v ->
+                ReviewsActivity.openPlace(this, s.name, ReviewTexts.cityOf(trip.destination)));
         GroupPlanViews.bindSuits(trip, s, card);
 
         rowViews.put(s.id, card);
@@ -633,6 +660,86 @@ public class PlanActivity extends AppCompatActivity {
                 if (!isDestroyed()) Dialogs.showNetworkError(PlanActivity.this, PlanActivity.this::leaveTrip);
             }
         });
+    }
+
+    // ---- F1: check-in at a stop, then the review prompt
+
+    private void checkIn(TripResponse.Stop stop) {
+        if (busy) return;
+        if (!LocationFinder.hasAnyPermission(this)) {
+            new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Wanderly_Dialog)
+                    .setTitle(R.string.check_in_permission_title)
+                    .setMessage(R.string.check_in_permission_body)
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.check_in_permission_allow, (d, w) -> {
+                        afterLocationPermission = () -> checkIn(stop);
+                        locationPermission.launch(new String[]{
+                                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+                    })
+                    .show();
+            return;
+        }
+        busy = true;
+        Snackbar.make(root, R.string.check_in_locating, Snackbar.LENGTH_SHORT).show();
+        LocationFinder.find(this, LocationFinder.hasFinePermission(this), new LocationFinder.Callback() {
+            @Override
+            public void onLocation(@NonNull Location location) {
+                if (isDestroyed()) return;
+                sendCheckIn(stop, location);
+            }
+
+            @Override
+            public void onFailure(@NonNull LocationFinder.Failure failure) {
+                if (isDestroyed()) return;
+                busy = false;
+                showError(getString(failure == LocationFinder.Failure.SERVICES_OFF
+                        ? R.string.check_in_location_off : R.string.check_in_location_unavailable));
+            }
+        });
+    }
+
+    private void sendCheckIn(TripResponse.Stop stop, Location location) {
+        api().checkInStop(trip.id, stop.id, new StopCheckInRequest(location.getLatitude(), location.getLongitude()))
+                .enqueue(new Callback<VisitResultResponse>() {
+                    @Override
+                    public void onResponse(@NonNull Call<VisitResultResponse> call,
+                                           @NonNull Response<VisitResultResponse> r) {
+                        if (isDestroyed()) return;
+                        busy = false;
+                        if (r.isSuccessful() && r.body() != null) {
+                            Analytics.log(Analytics.CHECK_IN, "trip_stop");
+                            checkedIn(stop, r.body());
+                        } else if (r.code() == 401) {
+                            Session.expire(PlanActivity.this);
+                        } else {
+                            // "You are 380 m from ... Check in when you are within 150 m."
+                            showError(ApiClient.errorMessage(r, getString(R.string.check_in_failed)));
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<VisitResultResponse> call, @NonNull Throwable t) {
+                        if (isDestroyed()) return;
+                        busy = false;
+                        showError(getString(R.string.error_network));
+                    }
+                });
+    }
+
+    /** Points first (and the rank-up screen when one was crossed), then the offer to review the place. */
+    private void checkedIn(TripResponse.Stop stop, VisitResultResponse result) {
+        if (result.rankedUp) RankUpActivity.start(this, result.rank, result.totalPoints);
+        String body = result.firstVisit
+                ? getResources().getQuantityString(R.plurals.surprise_check_in_earned, result.pointsAwarded,
+                result.pointsAwarded, result.totalPoints)
+                : getString(R.string.surprise_check_in_repeat, stop.name);
+        new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Wanderly_Dialog)
+                .setTitle(getString(R.string.surprise_check_in_done_title, stop.name))
+                .setMessage(body + "\n\n" + getString(R.string.check_in_review_prompt))
+                .setNegativeButton(R.string.check_in_review_later, null)
+                .setPositiveButton(R.string.check_in_review_now, (d, w) -> reviewFlow.reviewPlace(
+                        result.visit.publicId, trip.saved ? trip.id : null, stop.name, null))
+                .show();
     }
 
     private ApiService api() {

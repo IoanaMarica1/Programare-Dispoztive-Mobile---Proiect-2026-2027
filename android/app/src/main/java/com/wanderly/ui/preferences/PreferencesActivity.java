@@ -1,5 +1,6 @@
 package com.wanderly.ui.preferences;
 
+import com.wanderly.analytics.Analytics;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -211,6 +212,7 @@ public class PreferencesActivity extends AppCompatActivity {
                         if (isDestroyed()) return;
                         setBusy(false);
                         if (response.isSuccessful()) {
+                            Analytics.log(Analytics.WIZARD_COMPLETED);
                             Toast.makeText(PreferencesActivity.this,
                                     R.string.wizard_saved, Toast.LENGTH_SHORT).show();
                             finish();

@@ -20,7 +20,7 @@ import java.io.InputStream;
  * The backend only accepts JPEG/PNG up to 5 MB, and resizes to 512px anyway.
  * Must run off the main thread.
  */
-final class ImageCompressor {
+public final class ImageCompressor {
 
     private static final int MAX_DIMENSION = 1024;
     private static final int JPEG_QUALITY = 85;
@@ -28,7 +28,7 @@ final class ImageCompressor {
     private ImageCompressor() {
     }
 
-    static byte[] toJpeg(ContentResolver resolver, Uri uri) throws IOException {
+    public static byte[] toJpeg(ContentResolver resolver, Uri uri) throws IOException {
         Bitmap bitmap = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 ? decodeScaled(resolver, uri)
                 : decodeSampled(resolver, uri);

@@ -4,6 +4,7 @@ import com.wanderly.backend.dto.visit.VisitRequest;
 import com.wanderly.backend.dto.visit.VisitResultResponse;
 import com.wanderly.backend.model.User;
 import com.wanderly.backend.model.Visit;
+import com.wanderly.backend.repository.RankingEventRepository;
 import com.wanderly.backend.repository.UserRepository;
 import com.wanderly.backend.repository.VisitRepository;
 import com.wanderly.backend.service.GeocodingClient.Coordinates;
@@ -48,13 +49,16 @@ class VisitServiceTest {
     @Mock
     private GeocodingClient geocoder;
 
+    @Mock
+    private RankingEventRepository rankingEventRepository;
+
     private VisitService visitService;
     private User user;
 
     @BeforeEach
     void setUp() {
         visitService = new VisitService(visitRepository, new UserService(userRepository), geocoder,
-                TransactionOperations.withoutTransaction());
+                TransactionOperations.withoutTransaction(), new RankingService(rankingEventRepository));
         user = User.builder().email("ana@test.com").name("Ana").address("Cluj").age(26).build();
         user.setPoints(30);
         ReflectionTestUtils.setField(user, "id", 1L);

@@ -26,16 +26,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * One fresh position of the phone, without Google Play services: asks the best provider the granted
  * permission allows, gives up after a few seconds, and then settles for a recent last-known position.
  */
-final class LocationFinder {
+public final class LocationFinder {
 
-    enum Failure {
+    public enum Failure {
         /** Location is switched off for the whole phone. */
         SERVICES_OFF,
         /** On, but no position arrived in time (indoors, no signal...). */
         UNAVAILABLE
     }
 
-    interface Callback {
+    public interface Callback {
         void onLocation(@NonNull Location location);
 
         void onFailure(@NonNull Failure failure);
@@ -52,13 +52,13 @@ final class LocationFinder {
     private LocationFinder() {
     }
 
-    static boolean hasFinePermission(Context context) {
+    public static boolean hasFinePermission(Context context) {
         return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Precise or approximate: either is enough to look for places nearby. */
-    static boolean hasAnyPermission(Context context) {
+    public static boolean hasAnyPermission(Context context) {
         return hasFinePermission(context)
                 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
@@ -70,7 +70,7 @@ final class LocationFinder {
      */
     @SuppressLint("MissingPermission")  // checked below: hasAnyPermission() / hasFinePermission()
     @Nullable
-    static CancellationSignal find(Context context, boolean precise, Callback callback) {
+    public static CancellationSignal find(Context context, boolean precise, Callback callback) {
         LocationManager manager = context.getSystemService(LocationManager.class);
         if (manager == null || !hasAnyPermission(context)) {
             callback.onFailure(Failure.UNAVAILABLE);

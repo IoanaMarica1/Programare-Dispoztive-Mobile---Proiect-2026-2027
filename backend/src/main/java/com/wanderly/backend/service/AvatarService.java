@@ -67,7 +67,7 @@ public class AvatarService {
         User user = userService.getByEmail(email);
         String fileName = "user-" + user.getPublicId() + "-" + UUID.randomUUID() + ".jpg";
         Path newFile = avatarDir.resolve(fileName);
-        writeCompressedJpeg(resize(original), newFile);
+        writeCompressedJpeg(resize(original, MAX_DIMENSION), newFile);
 
         String oldUrl = user.getProfilePicture();
         user.setProfilePicture(AVATAR_URL_PREFIX + fileName);
@@ -136,8 +136,8 @@ public class AvatarService {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
-    private BufferedImage resize(BufferedImage source) {
-        double scale = Math.min(1.0, (double) MAX_DIMENSION / Math.max(source.getWidth(), source.getHeight()));
+    static BufferedImage resize(BufferedImage source, int maxDimension) {
+        double scale = Math.min(1.0, (double) maxDimension / Math.max(source.getWidth(), source.getHeight()));
         int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
         int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
 
@@ -152,7 +152,7 @@ public class AvatarService {
         return target;
     }
 
-    private void writeCompressedJpeg(BufferedImage image, Path destination) {
+    static void writeCompressedJpeg(BufferedImage image, Path destination) {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
         ImageWriteParam params = writer.getDefaultWriteParam();
         params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -166,7 +166,7 @@ public class AvatarService {
             }
         } catch (IOException e) {
             deleteQuietly(destination);
-            throw new UncheckedIOException("Could not save avatar", e);
+            throw new UncheckedIOException("Could not save image", e);
         } finally {
             writer.dispose();
         }

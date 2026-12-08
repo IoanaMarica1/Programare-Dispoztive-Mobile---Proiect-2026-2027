@@ -5,17 +5,21 @@ import com.wanderly.backend.dto.trip.CandidateResponse;
 import com.wanderly.backend.dto.trip.GenerateGroupTripRequest;
 import com.wanderly.backend.dto.trip.GenerateTripRequest;
 import com.wanderly.backend.dto.trip.RegenerateTripRequest;
+import com.wanderly.backend.dto.trip.StopCheckInRequest;
 import com.wanderly.backend.dto.trip.StopRequest;
 import com.wanderly.backend.dto.trip.TravellerLookupResponse;
 import com.wanderly.backend.dto.trip.TripResponse;
 import com.wanderly.backend.dto.trip.TripSummaryResponse;
+import com.wanderly.backend.dto.visit.VisitResultResponse;
 import com.wanderly.backend.service.GroupTripService;
+import com.wanderly.backend.service.StopCheckInService;
 import com.wanderly.backend.service.TripService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,6 +35,7 @@ public class TripController {
 
     private final TripService tripService;
     private final GroupTripService groupTripService;
+    private final StopCheckInService stopCheckInService;
 
     @PostMapping("/generate")
     public TripResponse generate(Authentication authentication,
@@ -118,5 +123,14 @@ public class TripController {
     public TripResponse removeStop(Authentication authentication, @PathVariable UUID tripId,
                                    @PathVariable UUID stopId) {
         return tripService.removeStop(authentication.getName(), tripId, stopId);
+    }
+
+    // 201 on a first visit (points awarded), 200 when the place was already visited.
+    @PostMapping("/{tripId}/stops/{stopId}/check-in")
+    public ResponseEntity<VisitResultResponse> checkIn(Authentication authentication, @PathVariable UUID tripId,
+                                                       @PathVariable UUID stopId,
+                                                       @Valid @RequestBody StopCheckInRequest request) {
+        VisitResultResponse result = stopCheckInService.checkIn(authentication.getName(), tripId, stopId, request);
+        return ResponseEntity.status(result.firstVisit() ? HttpStatus.CREATED : HttpStatus.OK).body(result);
     }
 }
