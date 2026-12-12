@@ -177,7 +177,7 @@ public class GeocodingClient {
 
             List<OverpassClient.Element> found = new ArrayList<>();
             for (Map<String, Object> r : res == null ? List.<Map<String, Object>>of() : res) {
-                Object name = r.get("name");
+                Object name = nameOf(r);
                 if (!(name instanceof String n) || n.isBlank()) continue;
                 if (!(r.get("osm_type") instanceof String type) || !(r.get("osm_id") instanceof Number id)) continue;
 
@@ -197,6 +197,7 @@ public class GeocodingClient {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception e) {
+            if (e instanceof org.springframework.web.client.HttpClientErrorException.NotFound) return List.of();
             log.debug("Nominatim nearby '{}' failed: {}", term, e.toString());
             return null;
         }
@@ -287,7 +288,7 @@ public class GeocodingClient {
                     .body(List.class);
             List<Found> found = new ArrayList<>();
             for (Map<String, Object> r : res == null ? List.<Map<String, Object>>of() : res) {
-                String name = (String) r.get("name");
+                String name = nameOf(r);
                 // Point lookups keep unnamed results: only their coordinates matter.
                 if (box != null && (name == null || name.isBlank())) continue;
                 if (name != null && name.length() > MAX_NAME) name = name.substring(0, MAX_NAME);
@@ -299,9 +300,25 @@ public class GeocodingClient {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception e) {
+            // LocationIQ answers "no results" with 404 where Nominatim returns []: same meaning, cache it.
+            if (e instanceof org.springframework.web.client.HttpClientErrorException.NotFound) return List.of();
             log.debug("Nominatim search '{}' failed: {}", q, e.toString());
             return null;
         }
+    }
+
+    /**
+     * The place's name. Nominatim sends "name"; LocationIQ sends only "display_name"
+     * ("Bánffy Palace, Piața Unirii, Cluj-Napoca, ..."), whose first part is the name.
+     */
+    static String nameOf(Map<String, Object> r) {
+        if (r.get("name") instanceof String n && !n.isBlank()) return n;
+        if (r.get("display_name") instanceof String d && !d.isBlank()) {
+            String first = d.split(",", 2)[0].trim();
+            // An address with no name starts with a house number: not a place name.
+            if (!first.isEmpty() && !Character.isDigit(first.charAt(0))) return first;
+        }
+        return null;
     }
 
     @SuppressWarnings("unchecked")
