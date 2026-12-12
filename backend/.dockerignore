@@ -1,0 +1,6 @@
+target
+uploads
+secrets.properties
+.env
+*.iml
+.idea
