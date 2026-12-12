@@ -2,7 +2,11 @@ package com.wanderly.backend.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.support.HttpRequestWrapper;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -57,19 +61,45 @@ public class GeocodingClient {
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
     private long nextSlot = 0;  // epoch millis of the next free request slot; guarded by this
 
+    static final String NOMINATIM = "https://nominatim.openstreetmap.org";
+
+    // Public Nominatim blocks shared cloud servers (it answers them with an HTML page), so the deployed
+    // backend uses a Nominatim-compatible host with a key (e.g. LocationIQ: https://eu1.locationiq.com/v1).
+    private final String baseUrl;
+    private final String apiKey;
+
     public GeocodingClient() {
+        this(NOMINATIM, "");
+    }
+
+    @Autowired
+    public GeocodingClient(@Value("${geocoding.base-url:" + NOMINATIM + "}") String baseUrl,
+                           @Value("${geocoding.api-key:}") String apiKey) {
+        this.baseUrl = baseUrl;
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.http = client(READ_TIMEOUT);
     }
 
-    private static RestClient client(Duration readTimeout) {
+    private RestClient client(Duration readTimeout) {
         SimpleClientHttpRequestFactory f = new SimpleClientHttpRequestFactory();
         f.setConnectTimeout(Duration.ofSeconds(3));
         f.setReadTimeout(readTimeout);
-        return RestClient.builder()
-                .baseUrl("https://nominatim.openstreetmap.org")
+        RestClient.Builder builder = RestClient.builder()
+                .baseUrl(baseUrl)
                 .defaultHeader("User-Agent", "WanderlyStudentApp/0.1 (university project)")
-                .requestFactory(f)
-                .build();
+                .requestFactory(f);
+        if (!apiKey.isEmpty()) {
+            // Adds ?key=... to every request without touching each call site.
+            builder.requestInterceptor((request, body, execution) -> execution.execute(
+                    new HttpRequestWrapper(request) {
+                        @Override
+                        public java.net.URI getURI() {
+                            return UriComponentsBuilder.fromUri(super.getURI())
+                                    .queryParam("key", apiKey).build(true).toUri();
+                        }
+                    }, body));
+        }
+        return builder.build();
     }
 
     /**
@@ -187,7 +217,7 @@ public class GeocodingClient {
                     .uri(b -> b.path("/reverse")
                             .queryParam("lat", String.format(Locale.ROOT, "%.6f", lat))
                             .queryParam("lon", String.format(Locale.ROOT, "%.6f", lon))
-                            .queryParam("format", "jsonv2")
+                            .queryParam("format", "json")
                             .queryParam("zoom", 14)
                             .queryParam("addressdetails", 1)
                             .queryParam("accept-language", "en")
