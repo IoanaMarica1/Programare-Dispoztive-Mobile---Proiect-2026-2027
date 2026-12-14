@@ -34,15 +34,14 @@ public class OverpassClient {
     public record Element(String ref, String name, double lat, double lon, Map<String, String> tags) {}
 
     private static final List<String> ENDPOINTS = List.of(
+            "https://overpass.private.coffee/api/interpreter",
             "https://overpass-api.de/api/interpreter",
             "https://overpass.kumi.systems/api/interpreter");
 
-    // Kept short on purpose: the whole suggestion must arrive in a few seconds; the server on Render is slower than a laptop, and what is left after
+    // Public servers are often busy: each gets a short turn, and what is left after
     // Overpass gives up goes to the Nominatim fallback (see SurpriseService).
-    private static final Duration FIRST_ATTEMPT = Duration.ofMillis(6000);
-    private static final Duration SECOND_ATTEMPT = Duration.ofMillis(2500);
-    /** The second server is only tried when the first one failed fast (busy, refused), not when it was slow. */
-    private static final Duration FAST_FAILURE = Duration.ofMillis(1500);
+    /** Per server for an area search: public servers are often "at capacity", so a busy one is skipped fast. */
+    private static final Duration PER_SERVER = Duration.ofMillis(3000);
     /** A second server is only worth trying if it gets at least this long. */
     private static final Duration MIN_ATTEMPT = Duration.ofMillis(600);
     /** After both servers failed, searches skip Overpass for this long and go straight to the fallback. */
@@ -90,16 +89,12 @@ public class OverpassClient {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("data", query);
 
-        Instant began = Instant.now();
         boolean attempted = false;
         for (int i = 0; i < ENDPOINTS.size(); i++) {
             Duration left = Duration.between(Instant.now(), deadline);
             if (left.compareTo(MIN_ATTEMPT) < 0) break;
-            // The first server was slow, not refused: the second would most likely be slow too. A check-in
-            // lookup (no fallback, longer deadline) still tries it, and splits its time between the two.
-            if (i > 0 && tripsCoolDown && Duration.between(began, Instant.now()).compareTo(FAST_FAILURE) > 0) break;
-            Duration cap = !tripsCoolDown ? (i == 0 ? left.dividedBy(2) : left)
-                    : i == 0 ? FIRST_ATTEMPT : SECOND_ATTEMPT;
+            // An area search gives every server the same short turn; a check-in lookup splits what is left.
+            Duration cap = tripsCoolDown ? PER_SERVER : left.dividedBy(ENDPOINTS.size() - i);
             attempted = true;
             try {
                 Map<String, Object> res = send(ENDPOINTS.get(i), form, left.compareTo(cap) > 0 ? cap : left);

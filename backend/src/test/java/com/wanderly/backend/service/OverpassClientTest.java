@@ -105,15 +105,15 @@ class OverpassClientTest {
         Instant deadline = Instant.now().plusSeconds(10);
 
         assertThatThrownBy(() -> overpass.around(46.77, 23.59, 2100, ANY, deadline)).isInstanceOf(IllegalStateException.class);
-        assertThat(overpass.requests).isEqualTo(2);   // both servers were tried
+        assertThat(overpass.requests).isEqualTo(3);   // all servers were tried
 
         assertThatThrownBy(() -> overpass.around(46.77, 23.59, 2100, ANY, deadline)).isInstanceOf(IllegalStateException.class);
-        assertThat(overpass.requests).isEqualTo(2);   // nothing was sent the second time
+        assertThat(overpass.requests).isEqualTo(3);   // nothing was sent the second time
     }
 
     @Test
-    @DisplayName("Răspuns bun → elementele parsate; al doilea server e încercat doar după un eșec rapid")
-    void secondServerAfterFastFailure() {
+    @DisplayName("Răspuns bun → elementele parsate; după un server ocupat se încearcă următorul")
+    void nextServerAfterFailure() {
         FakeOverpass overpass = new FakeOverpass();
         int[] calls = {0};
         overpass.answer = () -> {
