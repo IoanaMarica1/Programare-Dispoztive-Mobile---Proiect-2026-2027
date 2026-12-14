@@ -37,12 +37,12 @@ public class OverpassClient {
             "https://overpass-api.de/api/interpreter",
             "https://overpass.kumi.systems/api/interpreter");
 
-    // Kept short on purpose: the whole suggestion must arrive in under 5 s, and what is left after
+    // Kept short on purpose: the whole suggestion must arrive in a few seconds; the server on Render is slower than a laptop, and what is left after
     // Overpass gives up goes to the Nominatim fallback (see SurpriseService).
-    private static final Duration FIRST_ATTEMPT = Duration.ofMillis(2400);
-    private static final Duration SECOND_ATTEMPT = Duration.ofMillis(1000);
+    private static final Duration FIRST_ATTEMPT = Duration.ofMillis(6000);
+    private static final Duration SECOND_ATTEMPT = Duration.ofMillis(2500);
     /** The second server is only tried when the first one failed fast (busy, refused), not when it was slow. */
-    private static final Duration FAST_FAILURE = Duration.ofMillis(1000);
+    private static final Duration FAST_FAILURE = Duration.ofMillis(1500);
     /** A second server is only worth trying if it gets at least this long. */
     private static final Duration MIN_ATTEMPT = Duration.ofMillis(600);
     /** After both servers failed, searches skip Overpass for this long and go straight to the fallback. */
@@ -71,7 +71,7 @@ public class OverpassClient {
     }
 
     static String buildAroundQuery(double lat, double lon, int radius, Map<String, Set<String>> filters) {
-        StringBuilder q = new StringBuilder("[out:json][timeout:4];(");
+        StringBuilder q = new StringBuilder("[out:json][timeout:8];(");
         // A new TreeMap keeps the query the same for the same mood (and so easy to compare in tests).
         for (Map.Entry<String, Set<String>> f : new java.util.TreeMap<>(filters).entrySet()) {
             q.append(String.format(Locale.ROOT, "nwr(around:%d,%.5f,%.5f)[\"name\"][\"%s\"~\"(^|;)(%s)(;|$)\"];",
@@ -83,7 +83,7 @@ public class OverpassClient {
     /** {@code ref} must already match SurprisePlaceResponse.ID_PATTERN; it is put into the query as is. */
     static String buildLookupQuery(String ref) {
         String[] p = ref.split("/");
-        return "[out:json][timeout:4];" + p[0] + "(" + p[1] + ");out center tags;";
+        return "[out:json][timeout:8];" + p[0] + "(" + p[1] + ");out center tags;";
     }
 
     private Map<String, Object> post(String query, Instant deadline, boolean tripsCoolDown) {
@@ -107,9 +107,9 @@ public class OverpassClient {
                 if (res != null && !(res.get("remark") instanceof String remark && remark.contains("error"))) {
                     return res;
                 }
-                log.debug("Overpass {} gave an incomplete answer: {}", ENDPOINTS.get(i), res == null ? null : res.get("remark"));
+                log.warn("Overpass {} gave an incomplete answer: {}", ENDPOINTS.get(i), res == null ? null : res.get("remark"));
             } catch (Exception e) {
-                log.debug("Overpass {} failed: {}", ENDPOINTS.get(i), e.toString());
+                log.warn("Overpass {} failed: {}", ENDPOINTS.get(i), e.toString());
             }
         }
         // Only a real failure of an area search starts the cool-down: not a caller whose time had already

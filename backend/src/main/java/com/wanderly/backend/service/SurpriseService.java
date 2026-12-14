@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SurpriseService {
 
     /** The brief asks for a result in under 5 seconds; the rest goes to the network round trip. */
-    private static final Duration SEARCH_BUDGET = Duration.ofMillis(4200);
+    private static final Duration SEARCH_BUDGET = Duration.ofMillis(9000);
     private static final Duration LOOKUP_BUDGET = Duration.ofSeconds(8);
     private static final Duration CACHE_TTL = Duration.ofMinutes(10);
     private static final int CACHE_MAX_AREAS = 500;

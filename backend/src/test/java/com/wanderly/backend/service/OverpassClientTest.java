@@ -20,7 +20,7 @@ class OverpassClientTest {
     void aroundQuery() {
         String q = OverpassClient.buildAroundQuery(46.77, 23.59, 2100, SurpriseRanker.filters(Mood.RELAXED));
 
-        assertThat(q).startsWith("[out:json][timeout:4];(")
+        assertThat(q).startsWith("[out:json][timeout:8];(")
                 .contains("nwr(around:2100,46.77000,23.59000)[\"name\"][\"leisure\"~\"(^|;)(")
                 .contains("garden").contains("park")
                 .contains("[\"amenity\"~\"(^|;)(cafe|library)(;|$)\"]")
@@ -38,7 +38,7 @@ class OverpassClientTest {
     @Test
     @DisplayName("Căutarea după referință folosește tipul și numărul elementului")
     void lookupQuery() {
-        assertThat(OverpassClient.buildLookupQuery("node/123")).isEqualTo("[out:json][timeout:4];node(123);out center tags;");
+        assertThat(OverpassClient.buildLookupQuery("node/123")).isEqualTo("[out:json][timeout:8];node(123);out center tags;");
         assertThat(OverpassClient.buildLookupQuery("relation/9")).contains("relation(9)");
     }
 

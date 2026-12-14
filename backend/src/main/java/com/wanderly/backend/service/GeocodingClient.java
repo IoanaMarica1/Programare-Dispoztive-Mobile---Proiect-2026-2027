@@ -198,7 +198,7 @@ public class GeocodingClient {
             return null;
         } catch (Exception e) {
             if (e instanceof org.springframework.web.client.HttpClientErrorException.NotFound) return List.of();
-            log.debug("Nominatim nearby '{}' failed: {}", term, e.toString());
+            log.warn("Nominatim nearby '{}' failed: {}", term, e.toString());
             return null;
         }
     }
