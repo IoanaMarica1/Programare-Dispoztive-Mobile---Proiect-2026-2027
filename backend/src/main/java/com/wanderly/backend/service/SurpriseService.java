@@ -95,16 +95,7 @@ public class SurpriseService {
      */
     public VisitResultResponse checkIn(String email, CheckInRequest request) {
         // A place this server suggested itself a moment ago is trusted as is (it never came from the app).
-        Element place = suggested(request.placeId()).orElse(null);
-        if (place == null) {
-            try {
-                place = overpass.lookup(request.placeId(), Instant.now().plus(LOOKUP_BUDGET))
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                                "That place is no longer on the map."));
-            } catch (IllegalStateException e) {
-                throw unavailable("Could not check your location right now. Try again.");
-            }
-        }
+        Element place = suggested(request.placeId()).orElseGet(() -> lookUp(request.placeId()));
 
         VisitService.requireNear(place.name(), new Coordinates(place.lat(), place.lon()),
                 request.latitude(), request.longitude());
@@ -120,6 +111,16 @@ public class SurpriseService {
 
         return visitService.recordSurpriseVisit(email, place.name(), cut(address.city(), 100),
                 cut(address.country(), 100), new Coordinates(place.lat(), place.lon()));
+    }
+
+    private Element lookUp(String ref) {
+        try {
+            return overpass.lookup(ref, Instant.now().plus(LOOKUP_BUDGET))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "That place is no longer on the map."));
+        } catch (IllegalStateException e) {
+            throw unavailable("Could not check your location right now. Try again.");
+        }
     }
 
     /** A place from a recent suggestion, still in the cache. */
