@@ -198,6 +198,34 @@ class SurpriseServiceTest {
     }
 
     @Test
+    @DisplayName("Overpass ocupat, LocationIQ configurat → o singură căutare Nearby cu toate tipurile stării")
+    void suggest_fallsBackToLocationIqNearby() {
+        when(overpass.around(anyDouble(), anyDouble(), anyInt(), any(), any()))
+                .thenThrow(new IllegalStateException("Overpass unavailable"));
+        when(geocoder.hasNearbyPlaces()).thenReturn(true);
+        when(geocoder.nearbyPlaces(eq(SurpriseRanker.filters(Mood.RELAXED)), anyDouble(), anyDouble(), eq(2100), any()))
+                .thenReturn(List.of(park(1, "City Park", 300)));
+
+        assertThat(service.suggest(request(Mood.RELAXED, null))).extracting(SurprisePlaceResponse::id)
+                .containsExactly("node/1");
+        verify(geocoder, never()).nearby(anyString(), anyDouble(), anyDouble(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("Check-in la un loc sugerat recent → folosește locul din cache, fără Overpass")
+    void checkIn_usesTheSuggestedPlace() {
+        overpassReturns(park(1, "First", 100));
+        service.suggest(request(Mood.RELAXED, null));
+        when(geocoder.reverse(anyDouble(), anyDouble(), any())).thenReturn(Optional.of(new Address("Cluj-Napoca", "Romania")));
+
+        service.checkIn("ana@test.com", new CheckInRequest("node/1", LAT + 100 / 111_000.0, LON));
+
+        verify(overpass, never()).lookup(anyString(), any());
+        verify(visitService).recordSurpriseVisit(eq("ana@test.com"), eq("First"), eq("Cluj-Napoca"), eq("Romania"),
+                any(Coordinates.class));
+    }
+
+    @Test
     @DisplayName("Fus orar necunoscut → 400; lipsa fusului orar folosește ora serverului")
     void suggest_timeZone() {
         overpassReturns(park(1, "First", 100));

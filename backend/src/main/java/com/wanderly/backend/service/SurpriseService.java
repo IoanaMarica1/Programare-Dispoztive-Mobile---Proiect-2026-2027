@@ -94,13 +94,16 @@ public class SurpriseService {
      * which one), so a check-in can't be faked by sending made-up coordinates for the place.
      */
     public VisitResultResponse checkIn(String email, CheckInRequest request) {
-        Element place;
-        try {
-            place = overpass.lookup(request.placeId(), Instant.now().plus(LOOKUP_BUDGET))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                            "That place is no longer on the map."));
-        } catch (IllegalStateException e) {
-            throw unavailable("Could not check your location right now. Try again.");
+        // A place this server suggested itself a moment ago is trusted as is (it never came from the app).
+        Element place = suggested(request.placeId()).orElse(null);
+        if (place == null) {
+            try {
+                place = overpass.lookup(request.placeId(), Instant.now().plus(LOOKUP_BUDGET))
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                "That place is no longer on the map."));
+            } catch (IllegalStateException e) {
+                throw unavailable("Could not check your location right now. Try again.");
+            }
         }
 
         VisitService.requireNear(place.name(), new Coordinates(place.lat(), place.lon()),
@@ -117,6 +120,14 @@ public class SurpriseService {
 
         return visitService.recordSurpriseVisit(email, place.name(), cut(address.city(), 100),
                 cut(address.country(), 100), new Coordinates(place.lat(), place.lon()));
+    }
+
+    /** A place from a recent suggestion, still in the cache. */
+    private java.util.Optional<Element> suggested(String ref) {
+        return cache.values().stream()
+                .flatMap(c -> c.places().stream())
+                .filter(p -> p.ref().equals(ref))
+                .findFirst();
     }
 
     private List<Element> placesAround(Mood mood, double lat, double lon) {
@@ -147,6 +158,11 @@ public class SurpriseService {
 
     /** The few best-fitting kinds of place from Nominatim; 503 when not even one search got through. */
     private List<Element> fallback(Mood mood, double lat, double lon, int radius, Instant deadline) {
+        if (geocoder.hasNearbyPlaces()) {
+            List<Element> found = geocoder.nearbyPlaces(SurpriseRanker.filters(mood), lat, lon, radius, deadline);
+            if (found == null) throw unavailable("Could not look for places right now. Try again.");
+            return found;
+        }
         Map<String, Element> byRef = new java.util.LinkedHashMap<>();
         boolean answered = false;
         for (String term : SurpriseRanker.fallbackTerms(mood, FALLBACK_SEARCHES)) {

@@ -102,6 +102,72 @@ public class GeocodingClient {
         return builder.build();
     }
 
+    /** True when the host is LocationIQ (it has a key): then {@link #nearbyPlaces} can stand in for Overpass. */
+    public boolean hasNearbyPlaces() {
+        return !apiKey.isEmpty();
+    }
+
+    /**
+     * LocationIQ's Nearby API: places of the given OSM kinds (key → values) within the radius, in one request.
+     * Public Overpass servers often refuse cloud servers, so the deployed backend uses this for Surprise Me.
+     * Null when the request failed or ran out of time; empty when nothing is there.
+     */
+    public List<OverpassClient.Element> nearbyPlaces(Map<String, Set<String>> filters, double lat, double lon,
+                                                     int radiusMeters, Instant deadline) {
+        String tags = filters.entrySet().stream()
+                .flatMap(f -> f.getValue().stream().map(v -> f.getKey() + ":" + v))
+                .distinct().collect(java.util.stream.Collectors.joining(","));
+        Duration left = Duration.between(Instant.now(), deadline);
+        if (left.toMillis() < 400 || tags.isEmpty()) return null;
+        try {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> res = client(left.compareTo(READ_TIMEOUT) < 0 ? left : READ_TIMEOUT).get()
+                    .uri(b -> b.path("/nearby")
+                            .queryParam("lat", String.format(Locale.ROOT, "%.6f", lat))
+                            .queryParam("lon", String.format(Locale.ROOT, "%.6f", lon))
+                            .queryParam("tag", tags)
+                            .queryParam("radius", radiusMeters)
+                            .queryParam("limit", 50)
+                            .queryParam("format", "json")
+                            .queryParam("accept-language", "en")
+                            .build())
+                    .retrieve()
+                    .body(List.class);
+            return toElements(res);
+        } catch (Exception e) {
+            if (e instanceof org.springframework.web.client.HttpClientErrorException.NotFound) return List.of();
+            log.warn("LocationIQ nearby failed: {}", e.toString());
+            return null;
+        }
+    }
+
+    /** LocationIQ / Nominatim results as Overpass-style elements ("node/123", name, position, kind as a tag). */
+    static List<OverpassClient.Element> toElements(List<Map<String, Object>> res) {
+        List<OverpassClient.Element> found = new ArrayList<>();
+        for (Map<String, Object> r : res == null ? List.<Map<String, Object>>of() : res) {
+            Object name = nameOf(r);
+            if (!(name instanceof String n) || n.isBlank()) continue;
+            if (!(r.get("osm_type") instanceof String type) || r.get("osm_id") == null) continue;
+            long id;
+            double plat, plon;
+            try {
+                id = Long.parseLong(String.valueOf(r.get("osm_id")));
+                plat = Double.parseDouble(String.valueOf(r.get("lat")));
+                plon = Double.parseDouble(String.valueOf(r.get("lon")));
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            Map<String, String> tags = new java.util.HashMap<>();
+            if (r.get("extratags") instanceof Map<?, ?> extra) {
+                extra.forEach((k, v) -> tags.put(String.valueOf(k), String.valueOf(v)));
+            }
+            if (r.get("class") instanceof String c && r.get("type") instanceof String t) tags.put(c, t);
+            found.add(new OverpassClient.Element(type + "/" + id,
+                    n.length() > MAX_NAME ? n.substring(0, MAX_NAME) : n.trim(), plat, plon, Map.copyOf(tags)));
+        }
+        return List.copyOf(found);
+    }
+
     /**
      * Candidate places in and around the city centre; empty if the city isn't found.
      * {@code centre} is used when the app already knows it (from autocomplete), saving one request.
